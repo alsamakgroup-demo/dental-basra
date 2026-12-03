@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>عيادة النخبة لطب الأسنان – البصرة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; display: flex; justify-content: center; padding: 16px 10px; }
+    .app-card { width: 100%; max-width: 500px; background: #fff; border-radius: 18px; box-shadow: 0 10px 28px rgba(15,23,42,0.08); overflow: hidden; border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; padding: 20px 18px; text-align: center; }
+    .header h1 { margin: 0 0 6px; font-size: 1.3rem; font-weight: 700; }
+    .header p { margin: 0; font-size: 0.88rem; opacity: 0.94; }
+    .hours-badge { display: inline-block; margin-top: 10px; background: rgba(255,255,255,0.18); padding: 4px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .chat-box { height: 390px; overflow-y: auto; padding: 14px; background: #f8fafc; display: flex; flex-direction: column; gap: 10px; }
+    .msg { max-width: 86%; padding: 10px 13px; border-radius: 14px; font-size: 0.9rem; line-height: 1.6; white-space: pre-line; word-wrap: break-word; }
+    .bot { background: #fff; color: #1e293b; align-self: flex-start; border: 1px solid #e2e8f0; border-bottom-right-radius: 4px; }
+    .user { background: #0284c7; color: #fff; align-self: flex-end; border-bottom-left-radius: 4px; }
+    .quick-options { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: #fff; border-top: 1px solid #e2e8f0; }
+    .opt-btn { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 7px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+    .opt-btn:hover { background: #0284c7; color: #fff; }
+    .input-row { display: flex; gap: 8px; padding: 10px 14px 14px; background: #fff; }
+    .input-row input { flex: 1; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.9rem; outline: none; }
+    .send-btn { background: #0284c7; color: #fff; border: none; border-radius: 10px; padding: 0 16px; font-weight: 700; cursor: pointer; }
+    .wa-btn { display: block; margin-top: 8px; background: #16a34a; color: #fff !important; text-decoration: none; text-align: center; padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; }
+    .footer { text-align: center; font-size: 0.76rem; color: #64748b; background: #f1f5f9; padding: 9px 12px; }
+  </style>
+</head>
+<body>
+<div class="app-card">
+  <div class="header">
+    <h1>عيادة النخبة لطب الأسنان</h1>
+    <p>البصرة – الجزائر | حجز واستفسار فوري</p>
+    <div class="hours-badge">الدوام: يومياً 4:00 عصراً – 10:00 مساءً (عدا الجمعة)</div>
+  </div>
+  <div class="chat-box" id="chatBox"></div>
+  <div class="quick-options" id="quickOptions"></div>
+  <div class="input-row">
+    <input type="text" id="userInput" placeholder="اكتب رسالتك أو اسمك هنا..." onkeydown="if(event.key==='Enter') handleInput()" />
+    <button class="send-btn" onclick="handleInput()">إرسال</button>
+  </div>
+  <div class="footer">نسخة تجريبية – يتم إرسال الحجز إلى واتساب السكرتارية (07838891913)</div>
+</div>
+<script>
+  const secretaryWa = "9647838891913";
+  const chatBox = document.getElementById("chatBox");
+  const quickOptions = document.getElementById("quickOptions");
+  const userInput = document.getElementById("userInput");
+  let step = "home";
+  let reservation = { service: "", day: "", period: "", patientName: "" };
+
+  function pushMsg(text, sender, waLink = null) {
+    const bubble = document.createElement("div");
+    bubble.className = `msg ${sender}`;
+    bubble.textContent = text;
+    if (waLink) {
+      const btn = document.createElement("a");
+      btn.href = waLink;
+      btn.target = "_blank";
+      btn.rel = "noopener noreferrer";
+      btn.className = "wa-btn";
+      btn.textContent = "إرسال الحجز عبر واتساب الآن";
+      bubble.appendChild(btn);
+    }
+    chatBox.appendChild(bubble);
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function renderOptions(items) {
+    quickOptions.innerHTML = "";
+    items.forEach(item => {
+      const b = document.createElement("button");
+      b.className = "opt-btn";
+      b.textContent = item.label;
+      b.onclick = item.onSelect;
+      quickOptions.appendChild(b);
+    });
+  }
+
+  function showHomeOptions() {
+    step = "home";
+    renderOptions([
+      { label: "حجز موعد جديد", onSelect: startBooking },
+      { label: "أوقات الدوام والعنوان", onSelect: () => showInfo("hours") },
+      { label: "الخدمات والأسعار التقريبية", onSelect: () => showInfo("prices") }
+    ]);
+  }
+
+  function showInfo(topic) {
+    if (topic === "hours") {
+      pushMsg("أريد معرفة أوقات الدوام والعنوان", "user");
+      pushMsg("أوقات الدوام: من السبت إلى الخميس، من 4:00 عصراً إلى 10:00 مساءً.\nالعنوان: البصرة – شارع الجزائر، قرب تقاطع التموين.\n\nهل تريد حجز موعد الآن؟", "bot");
+    } else {
+      pushMsg("أريد معرفة الخدمات والأسعار التقريبية", "user");
+      pushMsg("الأسعار التقريبية:\n• الفحص والاستشارة: 15,000 د.ع\n• تنظيف وتلميع الأسنان: 35,000 د.ع\n• الحشوات التجميلية: من 40,000 د.ع\n• تبييض الأسنان: 120,000 د.ع\n\nهل نبدأ بحجز موعد لك؟", "bot");
+    }
+    showHomeOptions();
+  }
+
+  function startBooking() {
+    reservation = { service: "", day: "", period: "", patientName: "" };
+    pushMsg("أرغب بحجز موعد", "user");
+    pushMsg("أهلاً بك! اختر الخدمة المطلوبة:", "bot");
+    step = "service";
+    renderOptions([
+      { label: "فحص واستشارة", onSelect: () => pickService("فحص واستشارة") },
+      { label: "تنظيف وتلميع", onSelect: () => pickService("تنظيف وتلميع") },
+      { label: "حشوة أو علاج عصب", onSelect: () => pickService("حشوة أو علاج عصب") },
+      { label: "تقويم أو تجميل", onSelect: () => pickService("تقويم أو تجميل") }
+    ]);
+  }
+
+  function pickService(service) {
+    reservation.service = service;
+    pushMsg(service, "user");
+    pushMsg("أي يوم يناسبك للحضور؟", "bot");
+    step = "day";
+    renderOptions([
+      { label: "اليوم", onSelect: () => pickDay("اليوم") },
+      { label: "غداً", onSelect: () => pickDay("غداً") },
+      { label: "السبت القادم", onSelect: () => pickDay("السبت القادم") },
+      { label: "الإثنين القادم", onSelect: () => pickDay("الإثنين القادم") }
+    ]);
+  }
+
+  function pickDay(day) {
+    reservation.day = day;
+    pushMsg(day, "user");
+    pushMsg("اختر الوقت المناسب خلال فترة الدوام (4 عصراً – 10 مساءً):", "bot");
+    step = "period";
+    renderOptions([
+      { label: "4:30 عصراً", onSelect: () => pickPeriod("4:30 عصراً") },
+      { label: "6:00 مساءً", onSelect: () => pickPeriod("6:00 مساءً") },
+      { label: "7:30 مساءً", onSelect: () => pickPeriod("7:30 مساءً") },
+      { label: "9:00 مساءً", onSelect: () => pickPeriod("9:00 مساءً") }
+    ]);
+  }
+
+  function pickPeriod(period) {
+    reservation.period = period;
+    pushMsg(period, "user");
+    pushMsg("اكتب اسمك الكامل في خانة الكتابة بالأسفل ثم اضغط إرسال لإتمام الحجز:", "bot");
+    step = "name";
+    renderOptions([]);
+    userInput.focus();
+  }
+
+  function completeBooking(name) {
+    reservation.patientName = name;
+    pushMsg(name, "user");
+    const messageText =
+      `مرحباً، أود تأكيد حجز موعد في العيادة:\n` +
+      `• الاسم: ${reservation.patientName}\n` +
+      `• الخدمة: ${reservation.service}\n` +
+      `• اليوم: ${reservation.day}\n` +
+      `• الوقت المفضل: ${reservation.period}`;
+    const waUrl = `https://wa.me/${secretaryWa}?text=${encodeURIComponent(messageText)}`;
+    pushMsg(
+      `تم تجهيز تفاصيل الحجز بنجاح يا ${reservation.patientName}:\n` +
+      `الخدمة: ${reservation.service}\n` +
+      `الموعد: ${reservation.day} – ${reservation.period}\n\n` +
+      `اضغط الزر الأخضر بالأسفل لإرسال الطلب مباشرة إلى واتساب السكرتارية:`,
+      "bot",
+      waUrl
+    );
+    step = "home";
+    renderOptions([
+      { label: "حجز موعد آخر", onSelect: startBooking },
+      { label: "القائمة الرئيسية", onSelect: showHomeOptions }
+    ]);
+  }
+
+  function handleInput() {
+    const val = userInput.value.trim();
+    if (!val) return;
+    userInput.value = "";
+    if (step === "name") { completeBooking(val); return; }
+    pushMsg(val, "user");
+    if (val.includes("حجز") || val.includes("موعد")) startBooking();
+    else if (val.includes("سعر") || val.includes("اسعار") || val.includes("تنظيف")) showInfo("prices");
+    else if (val.includes("دوام") || val.includes("عنوان") || val.includes("موقع") || val.includes("وين")) showInfo("hours");
+    else { pushMsg("يمكنك اختيار ما تحتاجه من الأزرار بالأسفل لحجز موعد أو معرفة الأسعار والدوام:", "bot"); showHomeOptions(); }
+  }
+
+  pushMsg("مرحباً بك في عيادة النخبة لطب الأسنان!\nأنا المساعد الذكي للعيادة، كيف يمكنني مساعدتك اليوم؟", "bot");
+  showHomeOptions();
+</script>
+</body>
+</html>
